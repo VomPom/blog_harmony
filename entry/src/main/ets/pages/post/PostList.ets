@@ -1,3 +1,4 @@
+import { PostDataSource } from './PostDataSource'
 import { LoadState, PageLoading } from "../../ui/widget/PageLoading"
 import { PullToRefresh, PullToRefreshV2 } from '@ohos/pulltorefresh'
 import { Post } from "../../model/Post";
@@ -18,6 +19,7 @@ import TimeUtils from "../../componet/utils/TimeUtils";
 @Preview
 @Component
 export default struct Blog {
+  private postSource: PostDataSource = new PostDataSource()
   @State posts: Post[] = [];
   @State loadState: LoadState = LoadState.LOADING
   @State hasMore: boolean = true
@@ -61,7 +63,7 @@ export default struct Blog {
               }
               this.repository.loadPosts(++this.currentPage).then((postSummaryList) => {
                 if (postSummaryList != null) {
-                  this.posts = this.posts.concat(postSummaryList.posts)
+                  this.posts = this.postSource.append(postSummaryList.posts)
                   resolve('success...');
                 } else {
                   this.hasMore = false;
@@ -81,14 +83,14 @@ export default struct Blog {
   @Builder
   private postList() {
     List({ scroller: this.scroller }) {
-      ForEach(this.posts, (item: Post, index: number) => {
+      LazyForEach(this.postSource, (item: Post, index: number) => {
         ListItem() {
           PostSummaryItem({ data: item, index: index + 1 })
             .onClick(() => {
               VRouter.jumpPost(item)
             })
         }
-      })
+      }, (item: Post, index: number): string => this.postSource.key(index))
     }
     .scrollBar(BarState.Off)
     .width('100%')
@@ -100,7 +102,8 @@ export default struct Blog {
 
   loadPostPages(forceUpdate: boolean = false): Promise<string> {
     return new Promise((resolve, reject) => {
-      this.posts.length = 0
+      this.posts = []
+      this.postSource.reset(this.posts)
       this.loadState = LoadState.LOADING
       this.repository.loadPostPages(forceUpdate).then((data) => {
         this.maxPages = data.pages.length
@@ -111,7 +114,7 @@ export default struct Blog {
             resolve('刷新成功')
             this.loadState = LoadState.SUCCESS
             if (postSummaryList != null) {
-              this.posts = this.posts.concat(postSummaryList.posts)
+              this.posts = this.postSource.append(postSummaryList.posts)
             } else {
               this.hasMore = false;
             }
