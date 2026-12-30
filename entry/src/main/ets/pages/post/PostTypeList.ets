@@ -1,3 +1,4 @@
+import { PostDataSource } from './PostDataSource'
 import { Tag } from '../../model/Tag'
 import { router } from '@kit.ArkUI'
 import Toolbar from '../../ui/widget/Toolbar'
@@ -22,7 +23,7 @@ struct PostTypeList {
   @State category: Category = new Category()
   @State posts: Post[] = []
   @State scene: PostItemScene = PostItemScene.ALL_POST
-  @State _posts: Post[] = [];
+  private postSource: PostDataSource = new PostDataSource()
   @State _title: string = ''
   @State _loadState: LoadState = LoadState.LOADING
   scroller: Scroller = new Scroller();
@@ -55,14 +56,14 @@ struct PostTypeList {
   @Builder
   private PostList() {
     List({ scroller: this.scroller }) {
-      ForEach(this._posts, (item: Post, index: number) => {
+      LazyForEach(this.postSource, (item: Post, index: number) => {
         ListItem() {
           PostSummaryItem({ data: item, index: index + 1, scene: this.scene })
             .onClick(() => {
               VRouter.jumpPost(item)
             })
         }
-      })
+      }, (item: Post, index: number): string => this.postSource.key(index))
     }
     .scrollBar(BarState.Off)
     .width('100%')
@@ -84,7 +85,7 @@ struct PostTypeList {
           this.loadPages(data.pages, loadCategoryList)
         })
     } else {
-      this._posts = this.posts
+      this.postSource.reset(this.posts)
       this._loadState = LoadState.SUCCESS
     }
   }
@@ -114,7 +115,7 @@ struct PostTypeList {
         if (this._loadState == LoadState.LOADING) {
           this._loadState = LoadState.SUCCESS
         }
-        this._posts = this._posts.concat(data.posts)
+        this.postSource.append(data.posts)
       })
     })
   }
